@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mes concours</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--txt:#1c1c1e;--mut:#6b6b70;--acc:#1f6feb;--line:#e3e1dc}
+@media(prefers-color-scheme:dark){:root{--bg:#111214;--card:#1c1d21;--txt:#f2f2f3;--mut:#a0a0a8;--acc:#6ea8ff;--line:#303238}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:560px;padding:16px;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,system-ui,sans-serif}
+h1{margin:0 0 12px;font-size:24px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+button,input,select,.btn{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);padding:8px 12px}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+article h2{font-size:17px;margin:0 0 4px}
+p{margin:4px 0;color:var(--mut);font-size:14px}
+.btn{text-decoration:none;color:var(--acc)}
+details{margin:16px 0}
+form{display:grid;gap:8px;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>Mes concours</h1>
+<div class="row" id="cats"></div>
+<div class="row" id="types"></div>
+<article id="sources">
+<h2>Concours Instagram du moment</h2>
+<p>Ouvre une liste, puis choisis ton concours.</p>
+<div class="row">
+<a class="btn" target="_blank" rel="noopener" href="https://www.jeu-concours.biz/concours-instagram.php">Tous les concours Insta</a>
+<a class="btn" target="_blank" rel="noopener" href="https://www.jeu-concours.biz/calendrier-de-l-avent.php">Calendriers de l'Avent</a>
+<a class="btn" target="_blank" rel="noopener" href="https://www.autokdo.com/concours/noel-2026">Concours de Noël</a>
+</div>
+</article>
+<div id="list"></div>
+
+<details>
+<summary>Ajouter un concours (lien Instagram ou site)</summary>
+<form id="form">
+<input name="titre" placeholder="Lot à gagner" required>
+<input name="lien" type="url" placeholder="https://..." required>
+<select name="cat"><option>Voyage</option><option>Sport</option><option>High-tech</option><option>Autre</option></select>
+<select name="type"><option>Instagram</option><option>Site</option></select>
+<label>Date limite <input name="fin" type="date" required></label>
+<button>Ajouter</button>
+</form>
+</details>
+
+<script>
+const dans = j => { const d = new Date(); d.setDate(d.getDate() + j); return d.toLocaleDateString('sv-SE'); };
+const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let ajouts = lire('ajouts', []), faits = lire('faits', []), cat = 'Tout', type = 'Instagram';
+
+const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt) e.textContent = txt; if (cls) e.className = cls; return e; };
+
+function filtres(id, valeurs, actif, choisir) {
+  document.getElementById(id).replaceChildren(...valeurs.map(v => {
+    const b = el('button', v, v === actif ? 'on' : '');
+    b.onclick = () => { choisir(v); afficher(); };
+    return b;
+  }));
+}
+
+function afficher() {
+  filtres('cats', ['Tout','Voyage','Sport','High-tech','Autre'], cat, v => cat = v);
+  filtres('types', ['Instagram','Site','Tout'], type, v => type = v);
+  document.getElementById('sources').hidden = type === 'Site';
+  const aujourdhui = dans(0);
+  const liste = ajouts
+    .filter(c => c.fin >= aujourdhui && (cat === 'Tout' || c.cat === cat) && (type === 'Tout' || c.type === type))
+    .sort((a, b) => faits.includes(a.id) - faits.includes(b.id) || a.fin.localeCompare(b.fin));
+  const zone = document.getElementById('list');
+  zone.replaceChildren(...liste.map(c => {
+    const fait = faits.includes(c.id);
+    const art = el('article');
+    art.append(el('h2', c.titre), el('p', `${c.cat} · ${c.type} · jusqu'au ${c.fin.split('-').reverse().join('/')}`));
+    if (c.type === 'Instagram') art.append(el('p', 'À faire : liker, suivre, commenter'));
+    const row = el('div', '', 'row');
+    if (/^https?:\/\//i.test(c.lien)) {
+      const a = el('a', 'Ouvrir', 'btn'); a.href = c.lien; a.target = '_blank'; a.rel = 'noopener'; row.append(a);
+    }
+    const b = el('button', fait ? 'Participé ✓' : 'Marquer participé', fait ? 'on' : '');
+    b.onclick = () => { faits = fait ? faits.filter(x => x !== c.id) : [...faits, c.id]; ecrire('faits', faits); afficher(); };
+    row.append(b); art.append(row);
+    return art;
+  }));
+  if (!liste.length) zone.append(el('p', 'Aucun concours enregistré avec ces filtres.'));
+}
+
+document.getElementById('form').onsubmit = e => {
+  e.preventDefault();
+  ajouts.push({id: 'a' + Date.now(), ...Object.fromEntries(new FormData(e.target))});
+  ecrire('ajouts', ajouts); e.target.reset(); afficher();
+};
+afficher();
+</script>
+</body>
+</html>
